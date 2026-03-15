@@ -1,0 +1,2277 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Harmoniq — Spotify Playlist Manager</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --bg2: #111118;
+    --bg3: #1a1a24;
+    --surface: #1e1e2a;
+    --surface2: #252535;
+    --border: #2a2a3a;
+    --border2: #333348;
+    --accent: #1db954;
+    --accent2: #1ed760;
+    --accent-dim: rgba(29,185,84,0.15);
+    --accent-glow: rgba(29,185,84,0.35);
+    --text: #f0f0f8;
+    --text2: #9898b0;
+    --text3: #5a5a72;
+    --danger: #ff4757;
+    --warning: #ffa502;
+    --purple: #7c5cfc;
+    --cyan: #00d2ff;
+    --radius: 14px;
+    --radius-sm: 8px;
+    --radius-lg: 20px;
+    --shadow: 0 8px 32px rgba(0,0,0,0.5);
+    --shadow-accent: 0 0 40px rgba(29,185,84,0.2);
+    --font-display: 'Syne', sans-serif;
+    --font-body: 'DM Sans', sans-serif;
+    --transition: 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: var(--font-body);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* NOISE TEXTURE */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 9999;
+    opacity: 0.4;
+  }
+
+  /* AMBIENT GLOW */
+  .ambient {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(80px);
+    pointer-events: none;
+    z-index: 0;
+  }
+  .ambient-1 { width: 500px; height: 500px; background: rgba(29,185,84,0.07); top: -150px; left: -150px; }
+  .ambient-2 { width: 400px; height: 400px; background: rgba(124,92,252,0.06); bottom: -100px; right: -100px; }
+  .ambient-3 { width: 300px; height: 300px; background: rgba(0,210,255,0.04); top: 50%; left: 50%; transform: translate(-50%,-50%); }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg2); }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+  /* LAYOUT */
+  #app { position: relative; z-index: 1; }
+
+  /* ═══════════ LOGIN SCREEN ═══════════ */
+  #login-screen {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 20px;
+    text-align: center;
+  }
+
+  .login-logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 48px;
+  }
+
+  .logo-icon {
+    width: 52px;
+    height: 52px;
+    background: var(--accent);
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 30px var(--accent-glow);
+  }
+
+  .logo-icon svg { width: 28px; height: 28px; }
+
+  .logo-text {
+    font-family: var(--font-display);
+    font-size: 32px;
+    font-weight: 800;
+    letter-spacing: -1px;
+  }
+
+  .login-hero {
+    max-width: 520px;
+    margin-bottom: 56px;
+  }
+
+  .login-hero h1 {
+    font-family: var(--font-display);
+    font-size: clamp(40px, 7vw, 64px);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -2px;
+    margin-bottom: 20px;
+  }
+
+  .login-hero h1 span { color: var(--accent); }
+
+  .login-hero p {
+    font-size: 17px;
+    color: var(--text2);
+    line-height: 1.65;
+    font-weight: 300;
+  }
+
+  .feature-pills {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin: 32px 0;
+  }
+
+  .pill {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    padding: 8px 16px;
+    font-size: 13px;
+    color: var(--text2);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .pill-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  .btn-spotify {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--accent);
+    color: #000;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 16px;
+    padding: 16px 36px;
+    border-radius: 100px;
+    border: none;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all var(--transition);
+    box-shadow: 0 4px 24px var(--accent-glow);
+    letter-spacing: 0.3px;
+  }
+
+  .btn-spotify:hover {
+    background: var(--accent2);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 40px rgba(29,185,84,0.5);
+  }
+
+  .btn-spotify:active { transform: translateY(0); }
+
+  .btn-spotify svg { width: 22px; height: 22px; }
+
+  .login-note {
+    margin-top: 20px;
+    font-size: 13px;
+    color: var(--text3);
+  }
+
+  /* ═══════════ MAIN APP ═══════════ */
+  #main-app { display: none; min-height: 100vh; }
+
+  /* TOPBAR */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(10,10,15,0.85);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 32px;
+    height: 68px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 32px;
+  }
+
+  .topbar-logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: 20px;
+    letter-spacing: -0.5px;
+  }
+
+  .topbar-logo .logo-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
+  }
+
+  .topbar-logo .logo-icon svg { width: 20px; height: 20px; }
+
+  .nav-tabs {
+    display: flex;
+    gap: 4px;
+  }
+
+  .nav-tab {
+    padding: 8px 16px;
+    border-radius: var(--radius-sm);
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text2);
+    cursor: pointer;
+    transition: all var(--transition);
+    border: none;
+    background: none;
+    font-family: var(--font-body);
+  }
+
+  .nav-tab:hover { color: var(--text); background: var(--surface); }
+  .nav-tab.active { color: var(--accent); background: var(--accent-dim); }
+
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .user-chip {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    padding: 6px 14px 6px 6px;
+    cursor: pointer;
+    transition: all var(--transition);
+  }
+
+  .user-chip:hover { border-color: var(--border2); background: var(--surface2); }
+
+  .user-avatar {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--accent-dim);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--accent);
+  }
+
+  .user-avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+  .user-name {
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .btn-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text2);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all var(--transition);
+  }
+
+  .btn-icon:hover { color: var(--text); border-color: var(--border2); background: var(--surface2); }
+  .btn-icon svg { width: 18px; height: 18px; }
+
+  /* MAIN LAYOUT */
+  .app-layout {
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    min-height: calc(100vh - 68px);
+  }
+
+  /* SIDEBAR */
+  .sidebar {
+    border-right: 1px solid var(--border);
+    padding: 24px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    background: var(--bg2);
+    overflow-y: auto;
+    max-height: calc(100vh - 68px);
+    position: sticky;
+    top: 68px;
+  }
+
+  .sidebar-section-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--text3);
+    padding: 8px 12px 4px;
+    margin-top: 8px;
+  }
+
+  .sidebar-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: all var(--transition);
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--text2);
+    border: 1px solid transparent;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .sidebar-item:hover {
+    background: var(--surface);
+    color: var(--text);
+    border-color: var(--border);
+  }
+
+  .sidebar-item.active {
+    background: var(--accent-dim);
+    color: var(--accent);
+    border-color: rgba(29,185,84,0.25);
+  }
+
+  .sidebar-item-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 7px;
+    background: var(--surface2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 14px;
+    overflow: hidden;
+  }
+
+  .sidebar-item.active .sidebar-item-icon {
+    background: var(--accent-dim);
+  }
+
+  .sidebar-item-icon img { width: 100%; height: 100%; object-fit: cover; }
+  .sidebar-item-icon svg { width: 16px; height: 16px; }
+
+  .sidebar-item-info {
+    flex: 1;
+    overflow: hidden;
+  }
+
+  .sidebar-item-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 14px;
+  }
+
+  .sidebar-item-meta {
+    font-size: 11px;
+    color: var(--text3);
+    margin-top: 1px;
+  }
+
+  .btn-new-playlist {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    background: none;
+    border: 1px dashed var(--border);
+    color: var(--text3);
+    cursor: pointer;
+    font-size: 14px;
+    font-family: var(--font-body);
+    transition: all var(--transition);
+    margin-top: 4px;
+  }
+
+  .btn-new-playlist:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-dim);
+  }
+
+  /* MAIN CONTENT */
+  .main-content {
+    padding: 32px 40px;
+    overflow-y: auto;
+    max-height: calc(100vh - 68px);
+  }
+
+  /* VIEW HEADER */
+  .view-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 32px;
+  }
+
+  .view-title-block h2 {
+    font-family: var(--font-display);
+    font-size: 32px;
+    font-weight: 800;
+    letter-spacing: -1px;
+    margin-bottom: 6px;
+  }
+
+  .view-title-block p {
+    font-size: 14px;
+    color: var(--text2);
+  }
+
+  .view-actions {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--accent);
+    color: #000;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 14px;
+    padding: 10px 20px;
+    border-radius: var(--radius-sm);
+    border: none;
+    cursor: pointer;
+    transition: all var(--transition);
+    letter-spacing: 0.2px;
+  }
+
+  .btn-primary:hover {
+    background: var(--accent2);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 20px var(--accent-glow);
+  }
+
+  .btn-primary svg { width: 16px; height: 16px; }
+
+  .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-weight: 500;
+    font-size: 14px;
+    padding: 10px 18px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: all var(--transition);
+  }
+
+  .btn-secondary:hover {
+    background: var(--surface2);
+    border-color: var(--border2);
+  }
+
+  .btn-secondary svg { width: 16px; height: 16px; }
+
+  /* SEARCH BAR */
+  .search-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 0 16px;
+    height: 42px;
+    transition: all var(--transition);
+    width: 260px;
+  }
+
+  .search-bar:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-dim);
+  }
+
+  .search-bar svg { width: 16px; height: 16px; color: var(--text3); flex-shrink: 0; }
+
+  .search-bar input {
+    background: none;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-size: 14px;
+    font-family: var(--font-body);
+    width: 100%;
+  }
+
+  .search-bar input::placeholder { color: var(--text3); }
+
+  /* STATS ROW */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    transition: all var(--transition);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: var(--accent);
+    opacity: 0;
+    transition: opacity var(--transition);
+  }
+
+  .stat-card:hover { border-color: var(--border2); transform: translateY(-2px); }
+  .stat-card:hover::before { opacity: 1; }
+
+  .stat-label {
+    font-size: 12px;
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    font-weight: 600;
+    margin-bottom: 10px;
+  }
+
+  .stat-value {
+    font-family: var(--font-display);
+    font-size: 36px;
+    font-weight: 800;
+    letter-spacing: -1.5px;
+    line-height: 1;
+    color: var(--text);
+  }
+
+  .stat-sub {
+    font-size: 12px;
+    color: var(--text3);
+    margin-top: 6px;
+  }
+
+  /* TRACKS TABLE */
+  .tracks-table-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  .tracks-table-head {
+    display: grid;
+    grid-template-columns: 48px 1fr 200px 160px 90px 48px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    color: var(--text3);
+  }
+
+  .track-row {
+    display: grid;
+    grid-template-columns: 48px 1fr 200px 160px 90px 48px;
+    padding: 10px 16px;
+    align-items: center;
+    border-bottom: 1px solid rgba(42,42,58,0.5);
+    transition: all var(--transition);
+    cursor: pointer;
+    position: relative;
+  }
+
+  .track-row:last-child { border-bottom: none; }
+
+  .track-row:hover {
+    background: rgba(255,255,255,0.03);
+  }
+
+  .track-row.selected {
+    background: var(--accent-dim);
+  }
+
+  .track-num {
+    font-size: 14px;
+    color: var(--text3);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .track-row:hover .track-num { display: none; }
+  .track-play-btn { display: none; }
+  .track-row:hover .track-play-btn {
+    display: flex;
+    color: var(--accent);
+  }
+
+  .track-info {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .track-thumb {
+    width: 40px;
+    height: 40px;
+    border-radius: 6px;
+    background: var(--surface2);
+    flex-shrink: 0;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+  }
+
+  .track-thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+  .track-name {
+    font-size: 14px;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--text);
+  }
+
+  .track-artist {
+    font-size: 12px;
+    color: var(--text2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 2px;
+  }
+
+  .track-album {
+    font-size: 13px;
+    color: var(--text2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .track-added {
+    font-size: 12px;
+    color: var(--text3);
+  }
+
+  .track-duration {
+    font-size: 13px;
+    color: var(--text2);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  .track-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 4px;
+    opacity: 0;
+    transition: opacity var(--transition);
+  }
+
+  .track-row:hover .track-actions { opacity: 1; }
+
+  .track-action-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text2);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all var(--transition);
+  }
+
+  .track-action-btn:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-dim); }
+  .track-action-btn svg { width: 13px; height: 13px; }
+
+  /* PLAYLIST GRID */
+  .playlist-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+
+  .playlist-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    cursor: pointer;
+    transition: all var(--transition);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .playlist-card:hover {
+    border-color: var(--border2);
+    background: var(--surface2);
+    transform: translateY(-3px);
+    box-shadow: var(--shadow);
+  }
+
+  .playlist-card.active {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+  }
+
+  .playlist-cover {
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 8px;
+    background: var(--bg3);
+    margin-bottom: 12px;
+    overflow: hidden;
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+  }
+
+  .playlist-cover-single {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 40px;
+  }
+
+  .playlist-cover img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .playlist-cover-grid-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    background: var(--surface2);
+  }
+
+  .playlist-card-name {
+    font-family: var(--font-display);
+    font-size: 15px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-bottom: 4px;
+  }
+
+  .playlist-card-meta {
+    font-size: 12px;
+    color: var(--text3);
+  }
+
+  .playlist-card-actions {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    display: flex;
+    gap: 6px;
+    opacity: 0;
+    transition: opacity var(--transition);
+  }
+
+  .playlist-card:hover .playlist-card-actions { opacity: 1; }
+
+  /* DRAG & DROP */
+  .track-row.dragging {
+    opacity: 0.5;
+    background: var(--accent-dim);
+  }
+
+  .track-row.drag-over {
+    border-top: 2px solid var(--accent);
+  }
+
+  .drag-handle {
+    cursor: grab;
+    color: var(--text3);
+    display: flex;
+    align-items: center;
+  }
+
+  .drag-handle:active { cursor: grabbing; }
+  .drag-handle svg { width: 14px; height: 14px; }
+
+  /* MODAL */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.75);
+    backdrop-filter: blur(8px);
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+
+  .modal-overlay.open {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  .modal {
+    background: var(--bg2);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius-lg);
+    padding: 32px;
+    width: 100%;
+    max-width: 480px;
+    box-shadow: var(--shadow);
+    transform: scale(0.95) translateY(10px);
+    transition: transform 0.25s cubic-bezier(0.4,0,0.2,1);
+  }
+
+  .modal-overlay.open .modal {
+    transform: scale(1) translateY(0);
+  }
+
+  .modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+  }
+
+  .modal-title {
+    font-family: var(--font-display);
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+  }
+
+  .modal-close {
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text2);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all var(--transition);
+  }
+
+  .modal-close:hover { color: var(--danger); border-color: var(--danger); }
+  .modal-close svg { width: 16px; height: 16px; }
+
+  /* FORM */
+  .form-group {
+    margin-bottom: 20px;
+  }
+
+  .form-label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text2);
+    margin-bottom: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .form-input {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px 16px;
+    font-size: 15px;
+    font-family: var(--font-body);
+    color: var(--text);
+    outline: none;
+    transition: all var(--transition);
+  }
+
+  .form-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-dim);
+  }
+
+  .form-input::placeholder { color: var(--text3); }
+
+  textarea.form-input {
+    resize: vertical;
+    min-height: 80px;
+  }
+
+  .form-checkbox-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+  }
+
+  .form-checkbox {
+    width: 20px;
+    height: 20px;
+    border: 2px solid var(--border2);
+    border-radius: 5px;
+    background: var(--surface);
+    cursor: pointer;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all var(--transition);
+  }
+
+  .form-checkbox.checked {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .form-checkbox.checked svg { display: block; }
+  .form-checkbox svg { display: none; width: 12px; height: 12px; color: #000; }
+
+  /* TOAST */
+  .toast-container {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    z-index: 2000;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    pointer-events: none;
+  }
+
+  .toast {
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius-sm);
+    padding: 12px 18px;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    box-shadow: var(--shadow);
+    pointer-events: all;
+    animation: toastIn 0.3s cubic-bezier(0.4,0,0.2,1) forwards;
+    max-width: 320px;
+  }
+
+  .toast.success { border-left: 3px solid var(--accent); }
+  .toast.error { border-left: 3px solid var(--danger); }
+  .toast.info { border-left: 3px solid var(--purple); }
+
+  @keyframes toastIn {
+    from { opacity: 0; transform: translateX(20px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  @keyframes toastOut {
+    from { opacity: 1; transform: translateX(0); }
+    to { opacity: 0; transform: translateX(20px); }
+  }
+
+  /* LOADING */
+  .loading-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 60px;
+    gap: 16px;
+    color: var(--text2);
+  }
+
+  .spinner {
+    width: 40px;
+    height: 40px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* EMPTY STATE */
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 60px 20px;
+    text-align: center;
+    color: var(--text3);
+  }
+
+  .empty-state-icon {
+    font-size: 48px;
+    margin-bottom: 16px;
+    opacity: 0.5;
+  }
+
+  .empty-state h3 {
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text2);
+    margin-bottom: 8px;
+  }
+
+  .empty-state p { font-size: 14px; max-width: 280px; }
+
+  /* SORT OPTIONS */
+  .sort-bar {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 20px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .sort-label {
+    font-size: 13px;
+    color: var(--text3);
+    font-weight: 500;
+  }
+
+  .sort-chip {
+    padding: 6px 14px;
+    border-radius: 100px;
+    font-size: 13px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text2);
+    cursor: pointer;
+    transition: all var(--transition);
+  }
+
+  .sort-chip:hover { border-color: var(--border2); color: var(--text); }
+  .sort-chip.active { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
+
+  /* PLAYLIST DETAIL HEADER */
+  .playlist-hero {
+    display: flex;
+    gap: 28px;
+    align-items: flex-end;
+    padding: 32px;
+    background: linear-gradient(to bottom, var(--bg3), transparent);
+    border-radius: var(--radius-lg);
+    margin-bottom: 24px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .playlist-hero::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(29,185,84,0.08), transparent);
+    pointer-events: none;
+  }
+
+  .playlist-hero-cover {
+    width: 140px;
+    height: 140px;
+    border-radius: 12px;
+    background: var(--surface2);
+    flex-shrink: 0;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 48px;
+    position: relative;
+    z-index: 1;
+  }
+
+  .playlist-hero-cover img { width: 100%; height: 100%; object-fit: cover; }
+
+  .playlist-hero-info { position: relative; z-index: 1; }
+
+  .playlist-hero-type {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text3);
+    font-weight: 600;
+    margin-bottom: 8px;
+  }
+
+  .playlist-hero-name {
+    font-family: var(--font-display);
+    font-size: clamp(24px, 4vw, 48px);
+    font-weight: 800;
+    letter-spacing: -1.5px;
+    line-height: 1;
+    margin-bottom: 12px;
+  }
+
+  .playlist-hero-meta {
+    font-size: 14px;
+    color: var(--text2);
+  }
+
+  /* TABS */
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* MOVE TO PLAYLIST */
+  .playlist-select-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    max-height: 300px;
+    overflow-y: auto;
+  }
+
+  .playlist-select-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    cursor: pointer;
+    transition: all var(--transition);
+    font-size: 13px;
+  }
+
+  .playlist-select-item:hover { border-color: var(--accent); background: var(--accent-dim); color: var(--accent); }
+
+  .playlist-select-item-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 5px;
+    background: var(--surface2);
+    flex-shrink: 0;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+  }
+
+  .playlist-select-item-icon img { width: 100%; height: 100%; object-fit: cover; }
+
+  /* BADGE */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 100px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .badge-green { background: rgba(29,185,84,0.15); color: var(--accent); }
+  .badge-purple { background: rgba(124,92,252,0.15); color: var(--purple); }
+
+  /* SETUP INFO */
+  .setup-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    margin-bottom: 24px;
+  }
+
+  .setup-box h3 {
+    font-family: var(--font-display);
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .setup-box p, .setup-box li {
+    font-size: 14px;
+    color: var(--text2);
+    line-height: 1.7;
+  }
+
+  .setup-box ol {
+    padding-left: 20px;
+    margin-top: 8px;
+  }
+
+  .setup-box a {
+    color: var(--accent);
+    text-decoration: none;
+  }
+
+  .setup-box a:hover { text-decoration: underline; }
+
+  .config-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 16px;
+  }
+
+  /* UPLOAD STATUS */
+  .upload-banner {
+    background: var(--accent-dim);
+    border: 1px solid rgba(29,185,84,0.3);
+    border-radius: var(--radius-sm);
+    padding: 12px 16px;
+    font-size: 14px;
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  /* RESPONSIVE */
+  @media (max-width: 900px) {
+    .app-layout { grid-template-columns: 1fr; }
+    .sidebar { display: none; }
+    .stats-row { grid-template-columns: 1fr 1fr; }
+    .main-content { padding: 20px; }
+    .tracks-table-head, .track-row {
+      grid-template-columns: 32px 1fr 90px 32px;
+    }
+    .track-album, .track-added { display: none; }
+    .topbar { padding: 0 16px; }
+  }
+
+  /* ANIMATIONS */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .fade-up {
+    animation: fadeUp 0.4s cubic-bezier(0.4,0,0.2,1) forwards;
+  }
+
+  .fade-up-delay-1 { animation-delay: 0.05s; opacity: 0; }
+  .fade-up-delay-2 { animation-delay: 0.1s; opacity: 0; }
+  .fade-up-delay-3 { animation-delay: 0.15s; opacity: 0; }
+  .fade-up-delay-4 { animation-delay: 0.2s; opacity: 0; }
+
+  /* DRAG DROP ZONE */
+  .drop-zone {
+    border: 2px dashed var(--border);
+    border-radius: var(--radius);
+    padding: 30px;
+    text-align: center;
+    color: var(--text3);
+    font-size: 14px;
+    transition: all var(--transition);
+    margin-bottom: 20px;
+  }
+
+  .drop-zone.drag-over-zone {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+    color: var(--accent);
+  }
+</style>
+</head>
+<body>
+
+<!-- AMBIENT -->
+<div class="ambient ambient-1"></div>
+<div class="ambient ambient-2"></div>
+<div class="ambient ambient-3"></div>
+
+<div id="app">
+
+  <!-- ═══════ LOGIN SCREEN ═══════ -->
+  <div id="login-screen">
+    <div class="login-logo fade-up">
+      <div class="logo-icon">
+        <svg viewBox="0 0 24 24" fill="none">
+          <path d="M9 18V5l12-2v13" stroke="#000" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="6" cy="18" r="3" fill="#000"/>
+          <circle cx="18" cy="16" r="3" fill="#000"/>
+        </svg>
+      </div>
+      <span class="logo-text">Harmoniq</span>
+    </div>
+
+    <div class="login-hero fade-up fade-up-delay-1">
+      <h1>Zarządzaj swoją<br><span>muzyką</span> inaczej.</h1>
+      <p>Połącz konto Spotify, przeglądaj wszystkie swoje utwory, sortuj je do playlist i synchronizuj zmiany z powrotem do Spotify — wszystko w jednym miejscu.</p>
+
+      <div class="feature-pills">
+        <div class="pill"><div class="pill-dot"></div>Przeglądaj bibliotekę</div>
+        <div class="pill"><div class="pill-dot"></div>Sortuj drag & drop</div>
+        <div class="pill"><div class="pill-dot"></div>Twórz playlisty</div>
+        <div class="pill"><div class="pill-dot"></div>Synchronizuj ze Spotify</div>
+      </div>
+    </div>
+
+    <div id="setup-section" class="fade-up fade-up-delay-2" style="max-width:520px;width:100%">
+      <div class="setup-box">
+        <h3>🔧 Konfiguracja Spotify API</h3>
+        <p>Aby używać aplikacji, potrzebujesz własnych kluczy Spotify API (są darmowe):</p>
+        <ol>
+          <li>Wejdź na <a href="https://developer.spotify.com/dashboard" target="_blank">developer.spotify.com/dashboard</a></li>
+          <li>Utwórz nową aplikację</li>
+          <li>W ustawieniach dodaj Redirect URI: <strong style="color:var(--text)" id="redirect-uri-display"></strong></li>
+          <li>Skopiuj Client ID poniżej</li>
+        </ol>
+        <div class="config-form">
+          <input class="form-input" id="client-id-input" type="text" placeholder="Client ID (np. 1a2b3c4d5e6f...)">
+          <button class="btn-spotify" onclick="startAuth()" style="width:100%;justify-content:center">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg>
+            Połącz z Spotify
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════ MAIN APP ═══════ -->
+  <div id="main-app">
+
+    <!-- TOPBAR -->
+    <div class="topbar">
+      <div class="topbar-left">
+        <div class="topbar-logo">
+          <div class="logo-icon">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path d="M9 18V5l12-2v13" stroke="#000" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="6" cy="18" r="3" fill="#000"/>
+              <circle cx="18" cy="16" r="3" fill="#000"/>
+            </svg>
+          </div>
+          Harmoniq
+        </div>
+        <div class="nav-tabs">
+          <button class="nav-tab active" onclick="switchTab('library')">Biblioteka</button>
+          <button class="nav-tab" onclick="switchTab('playlists')">Playlisty</button>
+          <button class="nav-tab" onclick="switchTab('sorter')">Sortownik</button>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <div class="search-bar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+          <input type="text" id="global-search" placeholder="Szukaj utworów..." oninput="filterTracks(this.value)">
+        </div>
+        <button class="btn-icon" onclick="refreshData()" title="Odśwież">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+        </button>
+        <div class="user-chip" id="user-chip">
+          <div class="user-avatar" id="user-avatar-el"><span id="user-initials">?</span></div>
+          <span class="user-name" id="user-name-el">Ładowanie...</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- APP LAYOUT -->
+    <div class="app-layout">
+      <!-- SIDEBAR -->
+      <aside class="sidebar">
+        <div class="sidebar-section-label">Twoje playlisty</div>
+        <div id="sidebar-playlists"></div>
+        <button class="btn-new-playlist" onclick="openNewPlaylistModal()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="16" height="16"><path d="M12 5v14M5 12h14"/></svg>
+          Nowa playlista
+        </button>
+      </aside>
+
+      <!-- MAIN -->
+      <main class="main-content">
+
+        <!-- LIBRARY TAB -->
+        <div id="tab-library" class="tab-content active">
+          <div class="view-header fade-up">
+            <div class="view-title-block">
+              <h2>Twoja biblioteka</h2>
+              <p id="library-subtitle">Ładowanie utworów...</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn-secondary" onclick="openSortModal()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M7 12h10M10 18h4"/></svg>
+                Sortuj
+              </button>
+            </div>
+          </div>
+
+          <div class="stats-row fade-up fade-up-delay-1" id="stats-row">
+            <div class="stat-card"><div class="stat-label">Polubione</div><div class="stat-value" id="stat-liked">—</div><div class="stat-sub">utworów</div></div>
+            <div class="stat-card"><div class="stat-label">Playlisty</div><div class="stat-value" id="stat-playlists">—</div><div class="stat-sub">katalogów</div></div>
+            <div class="stat-card"><div class="stat-label">Artyści</div><div class="stat-value" id="stat-artists">—</div><div class="stat-sub">unikalnych</div></div>
+            <div class="stat-card"><div class="stat-label">Czas</div><div class="stat-value" id="stat-duration">—</div><div class="stat-sub">godzin muzyki</div></div>
+          </div>
+
+          <div class="sort-bar fade-up fade-up-delay-2">
+            <span class="sort-label">Sortuj po:</span>
+            <div class="sort-chip active" onclick="sortLibrary('added', this)">Dodane</div>
+            <div class="sort-chip" onclick="sortLibrary('title', this)">Tytuł</div>
+            <div class="sort-chip" onclick="sortLibrary('artist', this)">Artysta</div>
+            <div class="sort-chip" onclick="sortLibrary('album', this)">Album</div>
+          </div>
+
+          <div id="library-content" class="fade-up fade-up-delay-3">
+            <div class="loading-wrap"><div class="spinner"></div><span>Ładowanie biblioteki...</span></div>
+          </div>
+        </div>
+
+        <!-- PLAYLISTS TAB -->
+        <div id="tab-playlists" class="tab-content">
+          <div class="view-header fade-up">
+            <div class="view-title-block">
+              <h2>Playlisty</h2>
+              <p id="playlists-subtitle">Twoje katalogi muzyczne</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn-primary" onclick="openNewPlaylistModal()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+                Nowa playlista
+              </button>
+            </div>
+          </div>
+          <div id="playlist-grid-content" class="fade-up fade-up-delay-1">
+            <div class="loading-wrap"><div class="spinner"></div><span>Ładowanie playlist...</span></div>
+          </div>
+        </div>
+
+        <!-- SORTER TAB -->
+        <div id="tab-sorter" class="tab-content">
+          <div class="view-header fade-up">
+            <div class="view-title-block">
+              <h2>Sortownik</h2>
+              <p>Przeciągnij utwory do playlist lub użyj szybkiego sortowania</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn-primary" onclick="syncAllToSpotify()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M7 16V4m0 0L3 8m4-4 4 4"/><path d="M17 8v12m0 0 4-4m-4 4-4-4"/></svg>
+                Synchronizuj ze Spotify
+              </button>
+            </div>
+          </div>
+          <div id="sorter-content" class="fade-up fade-up-delay-1">
+            <div class="loading-wrap"><div class="spinner"></div><span>Ładowanie sortownika...</span></div>
+          </div>
+        </div>
+
+        <!-- PLAYLIST DETAIL -->
+        <div id="tab-playlist-detail" class="tab-content">
+          <div id="playlist-detail-content"></div>
+        </div>
+
+      </main>
+    </div>
+  </div>
+
+</div>
+
+<!-- ═══════ MODALS ═══════ -->
+
+<!-- NEW PLAYLIST MODAL -->
+<div class="modal-overlay" id="modal-new-playlist">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Nowa playlista</div>
+      <button class="modal-close" onclick="closeModal('modal-new-playlist')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Nazwa</label>
+      <input class="form-input" id="new-playlist-name" type="text" placeholder="np. Chillout Vibes, Siłownia...">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Opis (opcjonalnie)</label>
+      <textarea class="form-input" id="new-playlist-desc" placeholder="Krótki opis playlisty..."></textarea>
+    </div>
+    <div class="form-group">
+      <label class="form-checkbox-row">
+        <div class="form-checkbox" id="playlist-public-checkbox" onclick="toggleCheckbox(this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m20 6-11 11-5-5"/></svg>
+        </div>
+        <span style="font-size:14px;color:var(--text2)">Playlista publiczna</span>
+      </label>
+    </div>
+    <div style="display:flex;gap:10px;justify-content:flex-end">
+      <button class="btn-secondary" onclick="closeModal('modal-new-playlist')">Anuluj</button>
+      <button class="btn-primary" onclick="createNewPlaylist()">Utwórz playlistę</button>
+    </div>
+  </div>
+</div>
+
+<!-- MOVE TO PLAYLIST MODAL -->
+<div class="modal-overlay" id="modal-move-track">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Przenieś do playlisty</div>
+      <button class="modal-close" onclick="closeModal('modal-move-track')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div style="font-size:14px;color:var(--text2);margin-bottom:16px" id="move-track-name"></div>
+    <div class="playlist-select-grid" id="move-track-playlist-list"></div>
+  </div>
+</div>
+
+<!-- SORT MODAL -->
+<div class="modal-overlay" id="modal-sort">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Opcje sortowania</div>
+      <button class="modal-close" onclick="closeModal('modal-sort')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <p style="font-size:14px;color:var(--text2);margin-bottom:20px">Wybierz kryterium sortowania biblioteki</p>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <button class="btn-secondary" style="justify-content:flex-start" onclick="sortLibrary('title');closeModal('modal-sort')">🔤 Według tytułu (A–Z)</button>
+      <button class="btn-secondary" style="justify-content:flex-start" onclick="sortLibrary('artist');closeModal('modal-sort')">🎤 Według artysty</button>
+      <button class="btn-secondary" style="justify-content:flex-start" onclick="sortLibrary('album');closeModal('modal-sort')">💿 Według albumu</button>
+      <button class="btn-secondary" style="justify-content:flex-start" onclick="sortLibrary('added');closeModal('modal-sort')">📅 Według daty dodania</button>
+      <button class="btn-secondary" style="justify-content:flex-start" onclick="sortLibrary('duration');closeModal('modal-sort')">⏱ Według długości</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST CONTAINER -->
+<div class="toast-container" id="toast-container"></div>
+
+<script>
+// ═══════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════
+const STATE = {
+  accessToken: null,
+  user: null,
+  likedTracks: [],
+  playlists: [],
+  currentPlaylistId: null,
+  currentPlaylistTracks: {},
+  pendingChanges: {},
+  sortBy: 'added',
+  filterText: '',
+};
+
+// ═══════════════════════════════════════════════
+// AUTH
+// ═══════════════════════════════════════════════
+document.getElementById('redirect-uri-display').textContent = window.location.href.split('?')[0].split('#')[0];
+
+const SCOPES = [
+  'user-library-read',
+  'user-read-private',
+  'user-read-email',
+  'playlist-read-private',
+  'playlist-modify-public',
+  'playlist-modify-private',
+].join(' ');
+
+function startAuth() {
+  const clientId = document.getElementById('client-id-input').value.trim();
+  if (!clientId) { showToast('Wpisz Client ID z Spotify Developer Dashboard', 'error'); return; }
+  localStorage.setItem('spotify_client_id', clientId);
+  const redirectUri = window.location.href.split('?')[0].split('#')[0];
+  const params = new URLSearchParams({
+    response_type: 'token',
+    client_id: clientId,
+    scope: SCOPES,
+    redirect_uri: redirectUri,
+    show_dialog: true,
+  });
+  window.location = 'https://accounts.spotify.com/authorize?' + params.toString();
+}
+
+function handleCallback() {
+  const hash = window.location.hash.substring(1);
+  const params = new URLSearchParams(hash);
+  const token = params.get('access_token');
+  if (token) {
+    STATE.accessToken = token;
+    localStorage.setItem('spotify_token', token);
+    window.history.replaceState(null, null, window.location.pathname);
+    return true;
+  }
+  const stored = localStorage.getItem('spotify_token');
+  if (stored) { STATE.accessToken = stored; return true; }
+  return false;
+}
+
+// ═══════════════════════════════════════════════
+// API
+// ═══════════════════════════════════════════════
+async function apiCall(endpoint, options = {}) {
+  const url = endpoint.startsWith('http') ? endpoint : `https://api.spotify.com/v1${endpoint}`;
+  const res = await fetch(url, {
+    ...options,
+    headers: {
+      'Authorization': `Bearer ${STATE.accessToken}`,
+      'Content-Type': 'application/json',
+      ...(options.headers || {}),
+    },
+  });
+  if (res.status === 401) {
+    localStorage.removeItem('spotify_token');
+    showToast('Sesja wygasła — zaloguj się ponownie', 'error');
+    setTimeout(() => location.reload(), 2000);
+    return null;
+  }
+  if (res.status === 204 || res.status === 201) return { ok: true };
+  if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.error?.message || res.statusText); }
+  return res.json();
+}
+
+async function getAllPages(endpoint) {
+  let items = [];
+  let url = endpoint;
+  while (url) {
+    const data = await apiCall(url);
+    if (!data) break;
+    items = items.concat(data.items || []);
+    url = data.next;
+  }
+  return items;
+}
+
+// ═══════════════════════════════════════════════
+// DATA LOADING
+// ═══════════════════════════════════════════════
+async function loadApp() {
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('main-app').style.display = 'block';
+
+  try {
+    STATE.user = await apiCall('/me');
+    renderUser();
+    await Promise.all([loadLikedTracks(), loadPlaylists()]);
+    renderLibrary();
+    renderSidebar();
+    renderStats();
+    renderPlaylistGrid();
+    renderSorter();
+  } catch(e) {
+    console.error(e);
+    showToast('Błąd ładowania danych: ' + e.message, 'error');
+  }
+}
+
+async function loadLikedTracks() {
+  const items = await getAllPages('/me/tracks?limit=50');
+  STATE.likedTracks = items.filter(Boolean).map(item => ({
+    id: item.track?.id,
+    uri: item.track?.uri,
+    name: item.track?.name || 'Nieznany',
+    artist: item.track?.artists?.map(a => a.name).join(', ') || 'Nieznany',
+    album: item.track?.album?.name || '',
+    albumArt: item.track?.album?.images?.[2]?.url || item.track?.album?.images?.[0]?.url || '',
+    duration: item.track?.duration_ms || 0,
+    added: item.added_at || '',
+  }));
+}
+
+async function loadPlaylists() {
+  const items = await getAllPages('/me/playlists?limit=50');
+  STATE.playlists = items.filter(Boolean).map(p => ({
+    id: p.id,
+    name: p.name,
+    description: p.description,
+    cover: p.images?.[0]?.url || '',
+    total: p.tracks?.total || 0,
+    public: p.public,
+    owner: p.owner?.display_name || '',
+    isOwn: p.owner?.id === STATE.user?.id,
+  }));
+}
+
+async function loadPlaylistTracks(playlistId) {
+  if (STATE.currentPlaylistTracks[playlistId]) return STATE.currentPlaylistTracks[playlistId];
+  const items = await getAllPages(`/playlists/${playlistId}/tracks?limit=100`);
+  const tracks = items.filter(i => i?.track).map(item => ({
+    id: item.track.id,
+    uri: item.track.uri,
+    name: item.track.name || 'Nieznany',
+    artist: item.track.artists?.map(a => a.name).join(', ') || '',
+    album: item.track.album?.name || '',
+    albumArt: item.track.album?.images?.[2]?.url || item.track.album?.images?.[0]?.url || '',
+    duration: item.track.duration_ms || 0,
+    added: item.added_at || '',
+  }));
+  STATE.currentPlaylistTracks[playlistId] = tracks;
+  return tracks;
+}
+
+async function refreshData() {
+  STATE.likedTracks = [];
+  STATE.playlists = [];
+  STATE.currentPlaylistTracks = {};
+  showToast('Odświeżanie danych...', 'info');
+  await loadApp().catch(e => showToast('Błąd: ' + e.message, 'error'));
+}
+
+// ═══════════════════════════════════════════════
+// RENDER USER
+// ═══════════════════════════════════════════════
+function renderUser() {
+  const { user } = STATE;
+  document.getElementById('user-name-el').textContent = user.display_name || user.id;
+  const initials = (user.display_name || user.id || '?').charAt(0).toUpperCase();
+  const avatarEl = document.getElementById('user-avatar-el');
+  if (user.images?.[0]?.url) {
+    avatarEl.innerHTML = `<img src="${user.images[0].url}" alt="avatar">`;
+  } else {
+    avatarEl.innerHTML = `<span id="user-initials">${initials}</span>`;
+  }
+}
+
+// ═══════════════════════════════════════════════
+// RENDER STATS
+// ═══════════════════════════════════════════════
+function renderStats() {
+  document.getElementById('stat-liked').textContent = STATE.likedTracks.length;
+  document.getElementById('stat-playlists').textContent = STATE.playlists.length;
+  const artists = new Set(STATE.likedTracks.map(t => t.artist));
+  document.getElementById('stat-artists').textContent = artists.size;
+  const totalMs = STATE.likedTracks.reduce((s, t) => s + t.duration, 0);
+  document.getElementById('stat-duration').textContent = Math.round(totalMs / 3600000);
+  document.getElementById('library-subtitle').textContent = `${STATE.likedTracks.length} polubionych utworów`;
+}
+
+// ═══════════════════════════════════════════════
+// RENDER SIDEBAR
+// ═══════════════════════════════════════════════
+function renderSidebar() {
+  const container = document.getElementById('sidebar-playlists');
+  container.innerHTML = STATE.playlists.map(p => `
+    <div class="sidebar-item ${STATE.currentPlaylistId === p.id ? 'active' : ''}" onclick="openPlaylist('${p.id}')">
+      <div class="sidebar-item-icon">
+        ${p.cover ? `<img src="${p.cover}" alt="${escHtml(p.name)}">` : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>`}
+      </div>
+      <div class="sidebar-item-info">
+        <div class="sidebar-item-name">${escHtml(p.name)}</div>
+        <div class="sidebar-item-meta">${p.total} utworów</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ═══════════════════════════════════════════════
+// RENDER LIBRARY
+// ═══════════════════════════════════════════════
+function renderLibrary(tracks) {
+  const list = tracks || getSortedFiltered(STATE.likedTracks);
+  const container = document.getElementById('library-content');
+  if (!list.length) {
+    container.innerHTML = `<div class="empty-state"><div class="empty-state-icon">🎵</div><h3>Brak wyników</h3><p>Nie znaleziono pasujących utworów</p></div>`;
+    return;
+  }
+  container.innerHTML = `
+    <div class="tracks-table-wrap">
+      <div class="tracks-table-head">
+        <span>#</span>
+        <span>Utwór</span>
+        <span>Album</span>
+        <span>Dodano</span>
+        <span style="text-align:right">Czas</span>
+        <span></span>
+      </div>
+      ${list.map((t, i) => renderTrackRow(t, i + 1)).join('')}
+    </div>
+  `;
+}
+
+function renderTrackRow(t, num) {
+  const dur = formatDuration(t.duration);
+  const date = t.added ? new Date(t.added).toLocaleDateString('pl-PL', { day:'2-digit', month:'short', year:'2-digit' }) : '';
+  return `
+    <div class="track-row" draggable="true" data-track-id="${t.id}" data-track-uri="${t.uri}">
+      <div>
+        <span class="track-num">${num}</span>
+        <span class="track-play-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3l14 9-14 9V3z"/></svg>
+        </span>
+      </div>
+      <div class="track-info">
+        <div class="track-thumb">
+          ${t.albumArt ? `<img src="${t.albumArt}" alt="">` : '🎵'}
+        </div>
+        <div>
+          <div class="track-name">${escHtml(t.name)}</div>
+          <div class="track-artist">${escHtml(t.artist)}</div>
+        </div>
+      </div>
+      <div class="track-album">${escHtml(t.album)}</div>
+      <div class="track-added">${date}</div>
+      <div class="track-duration">${dur}</div>
+      <div class="track-actions">
+        <button class="track-action-btn" onclick="openMoveModal(event,'${t.id}','${escAttr(t.name)}')" title="Dodaj do playlisty">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+// ═══════════════════════════════════════════════
+// RENDER PLAYLIST GRID
+// ═══════════════════════════════════════════════
+function renderPlaylistGrid() {
+  const container = document.getElementById('playlist-grid-content');
+  document.getElementById('playlists-subtitle').textContent = `${STATE.playlists.length} playlist`;
+  if (!STATE.playlists.length) {
+    container.innerHTML = `<div class="empty-state"><div class="empty-state-icon">🎧</div><h3>Brak playlist</h3><p>Utwórz swoją pierwszą playlistę</p></div>`;
+    return;
+  }
+  container.innerHTML = `<div class="playlist-grid">${STATE.playlists.map(p => renderPlaylistCard(p)).join('')}</div>`;
+}
+
+function renderPlaylistCard(p) {
+  return `
+    <div class="playlist-card ${STATE.currentPlaylistId === p.id ? 'active' : ''}" onclick="openPlaylist('${p.id}')">
+      <div class="playlist-card-actions">
+        ${p.isOwn ? `<button class="track-action-btn" onclick="event.stopPropagation();promptDeletePlaylist('${p.id}','${escAttr(p.name)}')" title="Usuń">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>` : ''}
+      </div>
+      <div class="playlist-cover">
+        ${p.cover
+          ? `<img src="${p.cover}" alt="${escHtml(p.name)}">`
+          : `<div class="playlist-cover-single">🎵</div>`}
+      </div>
+      <div class="playlist-card-name">${escHtml(p.name)}</div>
+      <div class="playlist-card-meta">${p.total} utworów · ${p.public ? 'Publiczna' : 'Prywatna'}</div>
+    </div>
+  `;
+}
+
+// ═══════════════════════════════════════════════
+// RENDER SORTER
+// ═══════════════════════════════════════════════
+function renderSorter() {
+  const container = document.getElementById('sorter-content');
+  const unsorted = STATE.likedTracks.slice(0, 100);
+  container.innerHTML = `
+    <div style="display:grid;grid-template-columns:1fr 280px;gap:24px;align-items:start">
+      <div>
+        <div class="upload-banner">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+          Przeciągnij utwór z listy na playlistę po prawej stronie
+        </div>
+        <div class="tracks-table-wrap" id="sorter-tracks">
+          <div class="tracks-table-head" style="grid-template-columns:32px 1fr 80px">
+            <span></span><span>Utwór</span><span style="text-align:right">Czas</span>
+          </div>
+          ${unsorted.map((t, i) => `
+            <div class="track-row" draggable="true" data-track-id="${t.id}" data-track-uri="${t.uri}"
+              style="grid-template-columns:32px 1fr 80px"
+              ondragstart="onTrackDragStart(event,'${t.uri}','${escAttr(t.name)}')"
+            >
+              <div class="drag-handle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6h.01M9 12h.01M9 18h.01M15 6h.01M15 12h.01M15 18h.01"/></svg></div>
+              <div class="track-info">
+                <div class="track-thumb">${t.albumArt ? `<img src="${t.albumArt}" alt="">` : '🎵'}</div>
+                <div><div class="track-name">${escHtml(t.name)}</div><div class="track-artist">${escHtml(t.artist)}</div></div>
+              </div>
+              <div class="track-duration">${formatDuration(t.duration)}</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+      <div>
+        <div style="font-size:11px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:var(--text3);padding-bottom:10px">Upuść tutaj</div>
+        ${STATE.playlists.filter(p => p.isOwn).slice(0, 12).map(p => `
+          <div class="drop-zone" id="drop-${p.id}"
+            ondragover="event.preventDefault();this.classList.add('drag-over-zone')"
+            ondragleave="this.classList.remove('drag-over-zone')"
+            ondrop="onDropToPlaylist(event,'${p.id}','${escAttr(p.name)}')"
+          >
+            <div style="font-weight:600;font-size:14px;color:var(--text)">${escHtml(p.name)}</div>
+            <div style="font-size:12px;color:var(--text3);margin-top:4px">${p.total} utworów</div>
+          </div>
+        `).join('')}
+        ${STATE.playlists.filter(p => p.isOwn).length === 0 ? '<div class="empty-state"><p>Utwórz playlistę, żeby sortować</p></div>' : ''}
+      </div>
+    </div>
+  `;
+}
+
+// ═══════════════════════════════════════════════
+// PLAYLIST DETAIL
+// ═══════════════════════════════════════════════
+async function openPlaylist(id) {
+  STATE.currentPlaylistId = id;
+  switchTab('playlist-detail');
+  renderSidebar();
+
+  const playlist = STATE.playlists.find(p => p.id === id);
+  const container = document.getElementById('playlist-detail-content');
+  container.innerHTML = `<div class="loading-wrap"><div class="spinner"></div><span>Ładowanie playlisty...</span></div>`;
+
+  const tracks = await loadPlaylistTracks(id);
+
+  const coverHtml = playlist.cover
+    ? `<img src="${playlist.cover}" alt="">`
+    : `<span>🎵</span>`;
+
+  container.innerHTML = `
+    <div class="playlist-hero">
+      <div class="playlist-hero-cover">${coverHtml}</div>
+      <div class="playlist-hero-info">
+        <div class="playlist-hero-type">Playlista · ${playlist.public ? 'Publiczna' : 'Prywatna'}</div>
+        <div class="playlist-hero-name">${escHtml(playlist.name)}</div>
+        <div class="playlist-hero-meta">${tracks.length} utworów · ${playlist.owner}</div>
+        <div style="display:flex;gap:10px;margin-top:16px">
+          ${playlist.isOwn ? `<button class="btn-primary" onclick="syncPlaylistToSpotify('${id}')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="16" height="16"><path d="M7 16V4m0 0L3 8m4-4 4 4"/><path d="M17 8v12m0 0 4-4m-4 4-4-4"/></svg>
+            Zapisz na Spotify
+          </button>` : ''}
+          <button class="btn-secondary" onclick="switchTab('library')">← Wróć</button>
+        </div>
+      </div>
+    </div>
+    ${tracks.length === 0
+      ? `<div class="empty-state"><div class="empty-state-icon">🎶</div><h3>Pusta playlista</h3><p>Dodaj pierwsze utwory z biblioteki</p></div>`
+      : `<div class="tracks-table-wrap">
+          <div class="tracks-table-head"><span>#</span><span>Utwór</span><span>Album</span><span>Dodano</span><span style="text-align:right">Czas</span><span></span></div>
+          ${tracks.map((t, i) => `
+            <div class="track-row" data-track-id="${t.id}">
+              <div><span class="track-num">${i+1}</span></div>
+              <div class="track-info">
+                <div class="track-thumb">${t.albumArt ? `<img src="${t.albumArt}" alt="">` : '🎵'}</div>
+                <div><div class="track-name">${escHtml(t.name)}</div><div class="track-artist">${escHtml(t.artist)}</div></div>
+              </div>
+              <div class="track-album">${escHtml(t.album)}</div>
+              <div class="track-added">${t.added ? new Date(t.added).toLocaleDateString('pl-PL',{day:'2-digit',month:'short',year:'2-digit'}) : ''}</div>
+              <div class="track-duration">${formatDuration(t.duration)}</div>
+              <div class="track-actions">
+                ${playlist.isOwn ? `<button class="track-action-btn" onclick="removeFromPlaylist(event,'${id}','${t.uri}','${escAttr(t.name)}')" title="Usuń z playlisty">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                </button>` : ''}
+              </div>
+            </div>
+          `).join('')}
+        </div>`
+    }
+  `;
+}
+
+// ═══════════════════════════════════════════════
+// SPOTIFY OPERATIONS
+// ═══════════════════════════════════════════════
+async function createNewPlaylist() {
+  const name = document.getElementById('new-playlist-name').value.trim();
+  if (!name) { showToast('Wpisz nazwę playlisty', 'error'); return; }
+  const desc = document.getElementById('new-playlist-desc').value.trim();
+  const isPublic = document.getElementById('playlist-public-checkbox').classList.contains('checked');
+  try {
+    const res = await apiCall(`/users/${STATE.user.id}/playlists`, {
+      method: 'POST',
+      body: JSON.stringify({ name, description: desc, public: isPublic }),
+    });
+    if (res && res.id) {
+      STATE.playlists.unshift({
+        id: res.id, name, description: desc, cover: '', total: 0,
+        public: isPublic, owner: STATE.user.display_name, isOwn: true,
+      });
+      closeModal('modal-new-playlist');
+      renderSidebar();
+      renderPlaylistGrid();
+      renderSorter();
+      showToast(`Playlista "${name}" utworzona! 🎉`, 'success');
+      document.getElementById('new-playlist-name').value = '';
+      document.getElementById('new-playlist-desc').value = '';
+    }
+  } catch(e) { showToast('Błąd: ' + e.message, 'error'); }
+}
+
+async function addToPlaylist(playlistId, trackUris) {
+  try {
+    const chunks = [];
+    for (let i = 0; i < trackUris.length; i += 100) chunks.push(trackUris.slice(i, i + 100));
+    for (const chunk of chunks) {
+      await apiCall(`/playlists/${playlistId}/tracks`, {
+        method: 'POST',
+        body: JSON.stringify({ uris: chunk }),
+      });
+    }
+    const pl = STATE.playlists.find(p => p.id === playlistId);
+    if (pl) pl.total += trackUris.length;
+    delete STATE.currentPlaylistTracks[playlistId];
+    return true;
+  } catch(e) { showToast('Błąd dodawania: ' + e.message, 'error'); return false; }
+}
+
+async function removeFromPlaylist(event, playlistId, trackUri, trackName) {
+  event.stopPropagation();
+  try {
+    await apiCall(`/playlists/${playlistId}/tracks`, {
+      method: 'DELETE',
+      body: JSON.stringify({ tracks: [{ uri: trackUri }] }),
+    });
+    delete STATE.currentPlaylistTracks[playlistId];
+    showToast(`Usunięto "${trackName}"`, 'success');
+    openPlaylist(playlistId);
+  } catch(e) { showToast('Błąd: ' + e.message, 'error'); }
+}
+
+async function syncPlaylistToSpotify(playlistId) {
+  showToast('Synchronizuję z Spotify...', 'info');
+  delete STATE.currentPlaylistTracks[playlistId];
+  await loadPlaylistTracks(playlistId);
+  showToast('Zsynchronizowano! ✓', 'success');
+}
+
+async function syncAllToSpotify() {
+  showToast('Synchronizowanie wszystkich zmian...', 'info');
+  await loadPlaylists();
+  renderSidebar();
+  renderPlaylistGrid();
+  showToast('Wszystkie zmiany zsynchronizowane ✓', 'success');
+}
+
+async function promptDeletePlaylist(id, name) {
+  if (!confirm(`Czy na pewno chcesz usunąć playlistę "${name}"?\nTej akcji nie można cofnąć.`)) return;
+  try {
+    await apiCall(`/playlists/${id}/followers`, { method: 'DELETE' });
+    STATE.playlists = STATE.playlists.filter(p => p.id !== id);
+    renderSidebar(); renderPlaylistGrid(); renderSorter();
+    showToast(`Usunięto "${name}"`, 'success');
+  } catch(e) { showToast('Błąd: ' + e.message, 'error'); }
+}
+
+// ═══════════════════════════════════════════════
+// DRAG & DROP
+// ═══════════════════════════════════════════════
+let draggedUri = null, draggedName = null;
+
+function onTrackDragStart(event, uri, name) {
+  draggedUri = uri;
+  draggedName = name;
+  event.dataTransfer.effectAllowed = 'copy';
+}
+
+async function onDropToPlaylist(event, playlistId, playlistName) {
+  event.preventDefault();
+  event.currentTarget.classList.remove('drag-over-zone');
+  if (!draggedUri) return;
+  const ok = await addToPlaylist(playlistId, [draggedUri]);
+  if (ok) {
+    showToast(`Dodano "${draggedName}" → ${playlistName} ✓`, 'success');
+    renderSorter();
+  }
+  draggedUri = null; draggedName = null;
+}
+
+// ═══════════════════════════════════════════════
+// MODAL: MOVE TRACK
+// ═══════════════════════════════════════════════
+function openMoveModal(event, trackId, trackName) {
+  event.stopPropagation();
+  const track = STATE.likedTracks.find(t => t.id === trackId);
+  document.getElementById('move-track-name').textContent = `Dodaj: ${trackName}`;
+  const list = document.getElementById('move-track-playlist-list');
+  list.innerHTML = STATE.playlists.filter(p => p.isOwn).map(p => `
+    <div class="playlist-select-item" onclick="moveTrackTo('${track?.uri}','${p.id}','${escAttr(p.name)}','${escAttr(trackName)}')">
+      <div class="playlist-select-item-icon">
+        ${p.cover ? `<img src="${p.cover}" alt="">` : '🎵'}
+      </div>
+      <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(p.name)}</span>
+    </div>
+  `).join('') || '<div style="color:var(--text3);font-size:13px;padding:10px">Brak własnych playlist</div>';
+  openModal('modal-move-track');
+}
+
+async function moveTrackTo(uri, playlistId, playlistName, trackName) {
+  closeModal('modal-move-track');
+  const ok = await addToPlaylist(playlistId, [uri]);
+  if (ok) showToast(`Dodano do "${playlistName}" ✓`, 'success');
+}
+
+// ═══════════════════════════════════════════════
+// SORTING & FILTERING
+// ═══════════════════════════════════════════════
+function getSortedFiltered(tracks) {
+  let list = [...tracks];
+  if (STATE.filterText) {
+    const q = STATE.filterText.toLowerCase();
+    list = list.filter(t =>
+      t.name.toLowerCase().includes(q) ||
+      t.artist.toLowerCase().includes(q) ||
+      t.album.toLowerCase().includes(q)
+    );
+  }
+  switch(STATE.sortBy) {
+    case 'title':  list.sort((a,b) => a.name.localeCompare(b.name)); break;
+    case 'artist': list.sort((a,b) => a.artist.localeCompare(b.artist)); break;
+    case 'album':  list.sort((a,b) => a.album.localeCompare(b.album)); break;
+    case 'duration': list.sort((a,b) => b.duration - a.duration); break;
+    case 'added':
+    default: list.sort((a,b) => new Date(b.added) - new Date(a.added));
+  }
+  return list;
+}
+
+function sortLibrary(by, chipEl) {
+  STATE.sortBy = by;
+  document.querySelectorAll('.sort-chip').forEach(c => c.classList.remove('active'));
+  if (chipEl) chipEl.classList.add('active');
+  renderLibrary();
+}
+
+function filterTracks(q) {
+  STATE.filterText = q;
+  renderLibrary();
+}
+
+// ═══════════════════════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════════════════════
+function switchTab(name) {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(`tab-${name}`)?.classList.add('active');
+  const tabMap = { library: 0, playlists: 1, sorter: 2 };
+  if (tabMap[name] !== undefined) {
+    document.querySelectorAll('.nav-tab')[tabMap[name]]?.classList.add('active');
+  }
+  if (name !== 'playlist-detail') STATE.currentPlaylistId = null;
+  renderSidebar();
+}
+
+// ═══════════════════════════════════════════════
+// MODAL HELPERS
+// ═══════════════════════════════════════════════
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+function openNewPlaylistModal() { openModal('modal-new-playlist'); }
+function openSortModal() { openModal('modal-sort'); }
+
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', e => { if (e.target === overlay) overlay.classList.remove('open'); });
+});
+
+function toggleCheckbox(el) { el.classList.toggle('checked'); }
+
+// ═══════════════════════════════════════════════
+// TOAST
+// ═══════════════════════════════════════════════
+function showToast(msg, type = 'info') {
+  const icons = { success: '✓', error: '✗', info: 'ℹ' };
+  const container = document.getElementById('toast-container');
+  const toast = document.createElement('div');
+  toast.className = `toast ${type}`;
+  toast.innerHTML = `<span>${icons[type]}</span><span>${msg}</span>`;
+  container.appendChild(toast);
+  setTimeout(() => {
+    toast.style.animation = 'toastOut 0.3s forwards';
+    setTimeout(() => toast.remove(), 300);
+  }, 3500);
+}
+
+// ═══════════════════════════════════════════════
+// UTILS
+// ═══════════════════════════════════════════════
+function formatDuration(ms) {
+  const s = Math.floor(ms / 1000);
+  return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function escAttr(s) {
+  return String(s).replace(/'/g,"\\'").replace(/"/g,'&quot;');
+}
+
+// ═══════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════
+window.addEventListener('DOMContentLoaded', () => {
+  // Restore client id
+  const savedId = localStorage.getItem('spotify_client_id');
+  if (savedId) document.getElementById('client-id-input').value = savedId;
+
+  if (handleCallback()) {
+    loadApp();
+  }
+});
+</script>
+</body>
+</html>
